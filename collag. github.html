@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Studio Collage - Config & Use</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Dancing+Script&family=Lobster&family=Pacifico&family=Playfair+Display&family=Roboto&family=Montserrat&family=Great+Vibes&display=swap');
+
+        :root {
+            --color-1: #e67e00; /* Orange */
+            --color-2: #7200b8; /* Violet */
+            --color-3: #000000; /* Noir */
+            --color-4: #ffffff; /* Blanc */
+        }
+
+        body { touch-action: manipulation; overflow-x: hidden; background-color: #f1f5f9; font-family: 'Roboto', sans-serif; }
+
+        /* Le Canvas */
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            max-width: 850px;
+            aspect-ratio: 2820 / 2490;
+            margin: 0 auto;
+            background: #fff;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .overlay-img {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 50;
+            pointer-events: none;
+            object-fit: contain;
+        }
+
+        /* Les Slots */
+        .photo-slot {
+            position: absolute;
+            z-index: 10;
+            overflow: hidden;
+            background: #cbd5e1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: box-shadow 0.2s;
+        }
+
+        .photo-slot.selected {
+            outline: 4px solid #3b82f6;
+            z-index: 100;
+        }
+
+        .photo-slot img {
+            position: absolute;
+            max-width: none;
+            cursor: pointer;
+        }
+
+        .upload-btn {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 60;
+            cursor: pointer;
+            background: rgba(255,255,255,0.2);
+            font-size: 2rem;
+            color: #64748b;
+        }
+
+        /* Panneau de configuration (Sidebar) */
+        #config-panel {
+            position: fixed;
+            top: 0; left: -320px; width: 300px; height: 100%;
+            background: white;
+            z-index: 1000;
+            box-shadow: 10px 0 30px rgba(0,0,0,0.1);
+            transition: left 0.3s ease;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        #config-panel.open { left: 0; }
+
+        /* Modals Réglages (Bas de l'écran) */
+        .settings-drawer {
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            background: white;
+            border-top-left-radius: 24px;
+            border-top-right-radius: 24px;
+            z-index: 500;
+            padding: 20px;
+            box-shadow: 0 -10px 40px rgba(0,0,0,0.15);
+            transform: translateY(100%);
+            transition: transform 0.3s ease-out;
+        }
+        .settings-drawer.active { transform: translateY(0); }
+
+        .color-option {
+            width: 30px; height: 30px; border-radius: 50%; border: 2px solid #eee; cursor: pointer;
+        }
+        .color-option.active { border-color: #3b82f6; transform: scale(1.1); }
+    </style>
+</head>
+<body>
+
+    <!-- Barre de Navigation -->
+    <nav class="bg-white border-b p-4 flex justify-between items-center sticky top-0 z-[600]">
+        <div class="flex items-center gap-3">
+            <button onclick="toggleConfigPanel()" class="bg-slate-100 p-2 rounded-lg text-slate-700 font-bold text-xs uppercase tracking-wider">⚙️ Config Formes</button>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="exportImage()" class="bg-indigo-600 text-white px-6 py-2 rounded-full font-bold text-sm shadow-md active:scale-95 transition">Enregistrer</button>
+        </div>
+    </nav>
+
+    <!-- Panneau de Configuration (Cache par défaut) -->
+    <div id="config-panel">
+        <div class="flex justify-between items-center mb-6 border-b pb-4">
+            <h2 class="font-bold text-lg">Position des Formes</h2>
+            <button onclick="toggleConfigPanel()" class="text-slate-400">✕</button>
+        </div>
+        
+        <div class="space-y-6">
+            <div>
+                <label class="text-[10px] font-bold text-slate-400 uppercase block mb-2">Sélectionner un Slot</label>
+                <div class="grid grid-cols-5 gap-2">
+                    <button onclick="selectSlot(1)" class="slot-btn bg-slate-100 p-2 rounded font-bold" id="btn-s1">1</button>
+                    <button onclick="selectSlot(2)" class="slot-btn bg-slate-100 p-2 rounded font-bold" id="btn-s2">2</button>
+                    <button onclick="selectSlot(3)" class="slot-btn bg-slate-100 p-2 rounded font-bold" id="btn-s3">3</button>
+                    <button onclick="selectSlot(4)" class="slot-btn bg-slate-100 p-2 rounded font-bold" id="btn-s4">4</button>
+                    <button onclick="selectSlot(5)" class="slot-btn bg-slate-100 p-2 rounded font-bold" id="btn-s5">5</button>
+                </div>
+            </div>
+
+            <div id="controls-group" class="space-y-4 opacity-50 pointer-events-none">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-500 uppercase">Gauche (%)</label>
+                        <input type="number" id="conf-left" step="0.1" class="w-full border p-2 rounded">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-500 uppercase">Haut (%)</label>
+                        <input type="number" id="conf-top" step="0.1" class="w-full border p-2 rounded">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-500 uppercase">Largeur (%)</label>
+                        <input type="number" id="conf-width" step="0.1" class="w-full border p-2 rounded">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-500 uppercase">Hauteur (%)</label>
+                        <input type="number" id="conf-height" step="0.1" class="w-full border p-2 rounded">
+                    </div>
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-slate-500 uppercase">Arrondi (px)</label>
+                    <input type="range" id="conf-radius" min="0" max="100" class="w-full">
+                </div>
+            </div>
+            
+            <div class="bg-blue-50 p-4 rounded-xl text-[11px] text-blue-700 leading-relaxed">
+                <strong>Astuce :</strong> Utilisez ce panneau pour aligner les carrés gris parfaitement sous les cadres noirs de votre image.
+            </div>
+        </div>
+    </div>
+
+    <!-- Espace de Travail -->
+    <main class="p-4 md:p-10">
+        <div id="capture-area" class="canvas-container">
+            <!-- Image de fond (votre PNG avec transparence) -->
+            <img src="https://i.postimg.cc/X7SGHqKx/Rectangle-2.png" class="overlay-img">
+
+            <!-- Slots de photos -->
+            <div id="slot-1" class="photo-slot" style="top: 8.5%; left: 34.2%; width: 22.8%; height: 35.1%; border-radius: 40px;">
+                <label class="upload-btn"><span>+</span><input type="file" class="hidden" onchange="handleUpload(event, 1)"></label>
+                <img id="img-1" class="hidden" onclick="openPhotoSettings(1)">
+            </div>
+            <div id="slot-2" class="photo-slot" style="top: 8.5%; left: 59.4%; width: 22.8%; height: 35.1%; border-radius: 40px;">
+                <label class="upload-btn"><span>+</span><input type="file" class="hidden" onchange="handleUpload(event, 2)"></label>
+                <img id="img-2" class="hidden" onclick="openPhotoSettings(2)">
+            </div>
+            <div id="slot-3" class="photo-slot" style="top: 8.5%; left: 84.7%; width: 22.8%; height: 35.1%; border-radius: 40px;">
+                <label class="upload-btn"><span>+</span><input type="file" class="hidden" onchange="handleUpload(event, 3)"></label>
+                <img id="img-3" class="hidden" onclick="openPhotoSettings(3)">
+            </div>
+            <div id="slot-4" class="photo-slot" style="top: 48.9%; left: 34.2%; width: 22.8%; height: 35.1%; border-radius: 40px;">
+                <label class="upload-btn"><span>+</span><input type="file" class="hidden" onchange="handleUpload(event, 4)"></label>
+                <img id="img-4" class="hidden" onclick="openPhotoSettings(4)">
+            </div>
+            <div id="slot-5" class="photo-slot" style="top: 48.9%; left: 59.4%; width: 22.8%; height: 35.1%; border-radius: 40px;">
+                <label class="upload-btn"><span>+</span><input type="file" class="hidden" onchange="handleUpload(event, 5)"></label>
+                <img id="img-5" class="hidden" onclick="openPhotoSettings(5)">
+            </div>
+
+            <!-- Zone de texte -->
+            <div id="text-container" class="absolute z-[55] flex items-center justify-center cursor-pointer" 
+                 style="bottom: 7.3%; right: 9.3%; width: 44.1%; height: 18.2%;" onclick="openTextSettings()">
+                <span id="display-text" style="color: white; font-size: 3vw; font-family: 'Dancing Script';">Cliquez pour écrire</span>
+            </div>
+        </div>
+    </main>
+
+    <!-- DRAWER PHOTO (Réglages Utilisateur) -->
+    <div id="drawer-photo" class="settings-drawer">
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="font-black text-slate-800">Ajuster la photo</h3>
+            <button onclick="closeDrawers()" class="text-slate-400 font-bold">FERMER</button>
+        </div>
+        <div class="space-y-6 pb-6">
+            <div class="space-y-2">
+                <label class="text-[10px] font-bold text-slate-400 uppercase">Zoom</label>
+                <input type="range" id="user-zoom" min="0.1" max="4" step="0.01" class="w-full">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="space-y-2">
+                    <label class="text-[10px] font-bold text-slate-400 uppercase">Position Horizontale</label>
+                    <input type="range" id="user-x" min="-300" max="300" class="w-full">
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] font-bold text-slate-400 uppercase">Position Verticale</label>
+                    <input type="range" id="user-y" min="-300" max="300" class="w-full">
+                </div>
+            </div>
+            <button onclick="removePhoto()" class="w-full py-4 bg-red-50 text-red-500 font-bold rounded-2xl border border-red-100 mt-4">Supprimer cette photo</button>
+        </div>
+    </div>
+
+    <!-- DRAWER TEXTE (Réglages Utilisateur) -->
+    <div id="drawer-text" class="settings-drawer">
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="font-black text-slate-800">Personnaliser le texte</h3>
+            <button onclick="closeDrawers()" class="text-slate-400 font-bold">OK</button>
+        </div>
+        <div class="space-y-6 pb-6">
+            <input type="text" id="user-text-input" class="w-full p-4 bg-slate-50 border-none rounded-2xl outline-none text-lg" placeholder="Votre message...">
+            
+            <div class="flex gap-4">
+                <div class="color-option active" style="background: #ffffff;" onclick="changeTextColor('#ffffff', this)"></div>
+                <div class="color-option" style="background: #e67e00;" onclick="changeTextColor('#e67e00', this)"></div>
+                <div class="color-option" style="background: #7200b8;" onclick="changeTextColor('#7200b8', this)"></div>
+                <div class="color-option" style="background: #000000;" onclick="changeTextColor('#000000', this)"></div>
+            </div>
+
+            <select id="user-font-select" class="w-full p-4 bg-slate-50 rounded-2xl border-none outline-none">
+                <option value="'Dancing Script'">Police Script</option>
+                <option value="'Lobster'">Police Vintage</option>
+                <option value="'Pacifico'">Police Fun</option>
+                <option value="'Great Vibes'">Police Luxe</option>
+                <option value="'Montserrat'">Police Moderne</option>
+            </select>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script>
+        let currentSlot = null;
+        let photoConfigs = {};
+
+        // Initialisation des réglages photos
+        for(let i=1; i<=5; i++) photoConfigs[i] = { zoom: 1, x: 0, y: 0 };
+
+        // --- GESTION DU PANNEAU DE CONFIG (FORMES) ---
+        function toggleConfigPanel() {
+            document.getElementById('config-panel').classList.toggle('open');
+        }
+
+        function selectSlot(id) {
+            currentSlot = id;
+            document.querySelectorAll('.slot-btn').forEach(b => b.classList.replace('bg-blue-500', 'bg-slate-100'));
+            document.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('text-white'));
+            document.getElementById(`btn-s${id}`).classList.replace('bg-slate-100', 'bg-blue-500');
+            document.getElementById(`btn-s${id}`).classList.add('text-white');
+            
+            document.querySelectorAll('.photo-slot').forEach(s => s.classList.remove('selected'));
+            const slotEl = document.getElementById(`slot-${id}`);
+            slotEl.classList.add('selected');
+
+            // Charger les valeurs actuelles
+            document.getElementById('controls-group').classList.remove('opacity-50', 'pointer-events-none');
+            document.getElementById('conf-left').value = parseFloat(slotEl.style.left);
+            document.getElementById('conf-top').value = parseFloat(slotEl.style.top);
+            document.getElementById('conf-width').value = parseFloat(slotEl.style.width);
+            document.getElementById('conf-height').value = parseFloat(slotEl.style.height);
+        }
+
+        // Écouter les changements dans le panneau de config
+        ['conf-left', 'conf-top', 'conf-width', 'conf-height', 'conf-radius'].forEach(id => {
+            document.getElementById(id).oninput = () => {
+                if(!currentSlot) return;
+                const slot = document.getElementById(`slot-${currentSlot}`);
+                if(id === 'conf-radius') {
+                    slot.style.borderRadius = document.getElementById(id).value + 'px';
+                } else {
+                    const prop = id.split('-')[1];
+                    slot.style[prop] = document.getElementById(id).value + '%';
+                }
+            };
+        });
+
+        // --- GESTION UTILISATEUR (PHOTOS) ---
+        function handleUpload(e, id) {
+            const file = e.target.files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = (f) => {
+                const img = document.getElementById(`img-${id}`);
+                img.src = f.target.result;
+                img.classList.remove('hidden');
+                openPhotoSettings(id);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function openPhotoSettings(id) {
+            currentSlot = id;
+            const conf = photoConfigs[id];
+            document.getElementById('user-zoom').value = conf.zoom;
+            document.getElementById('user-x').value = conf.x;
+            document.getElementById('user-y').value = conf.y;
+            document.getElementById('drawer-photo').classList.add('active');
+        }
+
+        function applyUserTransform() {
+            if(!currentSlot) return;
+            const conf = photoConfigs[currentSlot];
+            conf.zoom = document.getElementById('user-zoom').value;
+            conf.x = document.getElementById('user-x').value;
+            conf.y = document.getElementById('user-y').value;
+            const img = document.getElementById(`img-${currentSlot}`);
+            img.style.transform = `translate(${conf.x}px, ${conf.y}px) scale(${conf.zoom})`;
+        }
+
+        ['user-zoom', 'user-x', 'user-y'].forEach(id => {
+            document.getElementById(id).oninput = applyUserTransform;
+        });
+
+        function removePhoto() {
+            const img = document.getElementById(`img-${currentSlot}`);
+            img.classList.add('hidden');
+            img.src = "";
+            closeDrawers();
+        }
+
+        // --- GESTION TEXTE ---
+        function openTextSettings() {
+            document.getElementById('drawer-text').classList.add('active');
+        }
+
+        document.getElementById('user-text-input').oninput = function() {
+            document.getElementById('display-text').innerText = this.value || "Cliquez pour écrire";
+        }
+        document.getElementById('user-font-select').onchange = function() {
+            document.getElementById('display-text').style.fontFamily = this.value;
+        }
+        function changeTextColor(color, el) {
+            document.getElementById('display-text').style.color = color;
+            document.querySelectorAll('.color-option').forEach(d => d.classList.remove('active'));
+            el.classList.add('active');
+        }
+
+        function closeDrawers() {
+            document.querySelectorAll('.settings-drawer').forEach(d => d.classList.remove('active'));
+            document.querySelectorAll('.photo-slot').forEach(s => s.classList.remove('selected'));
+            currentSlot = null;
+        }
+
+        // --- EXPORT FINAL ---
+        async function exportImage() {
+            closeDrawers();
+            const area = document.getElementById('capture-area');
+            const canvas = await html2canvas(area, {
+                useCORS: true,
+                scale: 2,
+                backgroundColor: null
+            });
+            const link = document.createElement('a');
+            link.download = 'mon-collage-pro.png';
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+    </script>
+</body>
+</html>
